@@ -59,5 +59,15 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
+    // Vite 8.4's rolldown inlines modules shared by many lazy routes into the
+    // entry chunk, pulling ~120 KB of MUI in with it. Keep MUI in its own chunk
+    // so the entry stays under the size budget (scripts/check-bundle-size.mjs).
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: 'mui', test: /node_modules[\/]@mui[\/](material|system|utils)[\/]/ }],
+        },
+      },
+    },
   },
 })
