@@ -27,7 +27,7 @@ const pageContracts: Record<string, {
   },
   MapView: {
     route: 'path="map" element={<MapView />}',
-    snippets: ["import 'leaflet/dist/leaflet.css'", "import 'leaflet.markercluster/dist/MarkerCluster.css'", 'api.nodes()', 'api.packets(500, 0)', 'stream.subscribe'],
+    snippets: ["import 'leaflet/dist/leaflet.css'", "import 'leaflet.markercluster/dist/MarkerCluster.Default.css'", 'api.nodes()', 'api.packets(500, 0)', 'stream.subscribe'],
   },
   LiveMap: {
     route: 'path="live" element={<LiveMap />}',
