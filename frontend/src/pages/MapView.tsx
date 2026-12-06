@@ -3,8 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import 'leaflet.markercluster'
-import 'leaflet.markercluster/dist/MarkerCluster.css'
+import { MarkerClusterGroup } from 'leaflet.markercluster'
 import 'leaflet.markercluster/dist/MarkerCluster.Default.css'
 import markerIcon from 'leaflet/dist/images/marker-icon.png'
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png'
@@ -137,7 +136,7 @@ export default function MapView() {
 
   const mapDiv       = useRef<HTMLDivElement>(null)
   const mapInstance  = useRef<L.Map | null>(null)
-  const clusterGroup = useRef<L.MarkerClusterGroup | null>(null)
+  const clusterGroup = useRef<MarkerClusterGroup | null>(null)
   const markersRef   = useRef<Map<string, L.Marker>>(new Map())
   const scopeLayerRef = useRef<L.LayerGroup | null>(null)
   const coverageLayerRef = useRef<L.LayerGroup | null>(null)
@@ -290,7 +289,7 @@ export default function MapView() {
     // Guard against React StrictMode double-invoke leaving a stale leaflet container
     if ((el as unknown as Record<string, unknown>)._leaflet_id) return
     const map = L.map(el, { center: [DEFAULT_MAP_LAT, DEFAULT_MAP_LON], zoom: DEFAULT_MAP_ZOOM, zoomControl: false, maxZoom: 19 })
-    const cluster = L.markerClusterGroup({
+    const cluster = new MarkerClusterGroup({
       disableClusteringAtZoom: 11,
       maxClusterRadius: 60,
       iconCreateFunction: (c) => {
@@ -311,7 +310,7 @@ export default function MapView() {
         return L.divIcon({ html, className: '', iconSize: [0, 0], iconAnchor: [0, 0] })
       },
     })
-    cluster.addTo(map)
+    map.addLayer(cluster as unknown as L.Layer)
     // Coverage cells go in the overlay pane (below markers and popups) on one
     // shared canvas renderer, so thousands of squares stay cheap and clickable.
     coverageRendererRef.current = L.canvas({ padding: 0.3 })
