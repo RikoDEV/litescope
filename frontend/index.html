@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
+    <!-- Runtime config. Must stay a plain blocking script: Vite moves the app's
+         module script into <head>, and modules read window.__ENV__ on load. -->
+    <script src="/env-config.js"></script>
+
     <!-- Primary -->
     <title>liteScope — MeshCore Network Analyzer</title>
     <meta name="description" content="Real-time MeshCore mesh network monitoring. Live packet feed, interactive node map, RF signal analytics, and observer dashboard." />
@@ -61,7 +65,6 @@
   </head>
   <body>
     <div id="root"></div>
-    <script src="/env-config.js" defer></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
