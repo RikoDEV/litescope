@@ -193,9 +193,10 @@ app, which can forward every wardrive upload to a third-party endpoint
 ([format](https://wiki.meshmapper.net/app_third_party_api/)).
 
 1. Set `"wardrive": { "enabled": true }` in `config.json` and restart the backend.
-2. In MeshMapper → Settings → Custom API, set the URL to `<your-domain>/api/wardrive`
+2. In MeshMapper → Settings → Custom API, set the URL to `https://<your-domain>/api/wardrive`
    (HTTPS is required by the app) and any API key — or the `sharedKey`, if you set one.
    Deep link: `meshmapper://custom-api?url=<your-domain>/api/wardrive&key=<sharedKey>`
+   (no `https://` here: the app adds it when importing the link)
 3. Drive. Cells appear on the map within a few seconds of each upload.
 
 How pings are counted: a `TX` heard by a repeater, `RX`, a successful `DISC` and an

@@ -16,9 +16,8 @@ import { LS_KEYS } from '../utils/storage'
 
 const MESHMAPPER_PLAY_URL = 'https://play.google.com/store/apps/details?id=net.meshmapper.app'
 
-// MeshMapper stores the Custom API URL without a scheme and always prepends
-// https://, so the guide shows host + path only. VITE_API_URL (when the API
-// lives on another origin, e.g. Cloudflare Pages) wins over the page's host.
+// Host + path of the upload endpoint, without a scheme. VITE_API_URL (when the
+// API lives on another origin, e.g. Cloudflare Pages) wins over the page's host.
 export function wardriveEndpoint(): string {
   const base = getEnv('VITE_API_URL').trim()
   let host = window.location.host
@@ -57,10 +56,13 @@ export default function CoverageSetupDialog({ open, onClose, enabled, keyRequire
   const theme = useTheme(); const md3 = theme.palette.md3
   const { t } = useTranslation()
 
-  const endpoint = wardriveEndpoint()
+  // MeshMapper rejects a typed URL without https://, but prepends https:// itself
+  // to the one in a setup link, so the link must not carry a scheme.
+  const hostPath = wardriveEndpoint()
+  const endpoint = `https://${hostPath}`
   const keyHidden = keyRequired && !sharedKey
   const apiKey = keyRequired ? sharedKey : ANY_KEY
-  const setupLink = `meshmapper://custom-api?url=${encodeURIComponent(endpoint)}` + (apiKey ? `&key=${encodeURIComponent(apiKey)}` : '')
+  const setupLink = `meshmapper://custom-api?url=${encodeURIComponent(hostPath)}` + (apiKey ? `&key=${encodeURIComponent(apiKey)}` : '')
   const keyNote = keyHidden ? t('map.coverageGuideKeyHidden') : keyRequired ? t('map.coverageGuideKeyShared') : t('map.coverageGuideKeyNote')
   const steps = [t('map.coverageGuideStep1'), t('map.coverageGuideStep2'), t('map.coverageGuideStep3'), t('map.coverageGuideStep4')]
 
