@@ -231,11 +231,12 @@ func (b *API) listPackets(w http.ResponseWriter, r *http.Request) {
 		}
 		rows = append(rows, older...)
 	}
-	out := page[packetSummary]{Items: make([]packetSummary, 0, limit), HasMore: len(rows) > limit}
+	out := page[packetSummary]{HasMore: len(rows) > limit}
 	if out.HasMore {
 		rows = rows[:limit]
 		out.NextCursor = rows[limit-1].Tx.ID
 	}
+	out.Items = make([]packetSummary, 0, len(rows))
 	for _, row := range rows {
 		out.Items = append(out.Items, summarize(row, regions))
 	}
