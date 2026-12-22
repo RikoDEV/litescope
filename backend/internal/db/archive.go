@@ -94,6 +94,10 @@ type ArchiveQuery struct {
 	Regions      []string
 	Lock         bool
 	ChannelHash  string // restrict to one channel's GRP_TXT messages when set
+	RouteTypes   []int
+	Scopes       []string // heard under at least one of these flood scopes
+	HashPrefix   string   // lowercase hex
+	UntilISO     string   // first_seen <= UntilISO when set
 }
 
 // where builds the SQL predicate (over alias t) and its args.
@@ -121,6 +125,27 @@ func (q ArchiveQuery) where(beforeID int64) (string, []any) {
 	if q.SinceISO != "" {
 		conds = append(conds, "t.first_seen >= ?")
 		args = append(args, q.SinceISO)
+	}
+	if q.UntilISO != "" {
+		conds = append(conds, "t.first_seen <= ?")
+		args = append(args, q.UntilISO)
+	}
+	if len(q.RouteTypes) > 0 {
+		conds = append(conds, "t.route_type IN ("+placeholders(len(q.RouteTypes))+")")
+		for _, rt := range q.RouteTypes {
+			args = append(args, rt)
+		}
+	}
+	if q.HashPrefix != "" {
+		// A range instead of LIKE, so the unique index on hash is used.
+		conds = append(conds, "t.hash >= ? AND t.hash < ?")
+		args = append(args, q.HashPrefix, q.HashPrefix+"g")
+	}
+	if len(q.Scopes) > 0 {
+		conds = append(conds, "EXISTS (SELECT 1 FROM observations o WHERE o.tx_id = t.id AND o.flood_scope IN ("+placeholders(len(q.Scopes))+"))")
+		for _, sc := range q.Scopes {
+			args = append(args, sc)
+		}
 	}
 	if len(q.Regions) > 0 {
 		in := placeholders(len(q.Regions))

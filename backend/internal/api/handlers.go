@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/litescope/backend/internal/api/beacon"
 	"github.com/litescope/backend/internal/db"
 	"github.com/litescope/backend/internal/decoder"
 	"github.com/litescope/backend/internal/store"
@@ -49,6 +50,9 @@ type Server struct {
 	// from SQLite and all-time statistics from rollups. nil = all in memory.
 	Archive *Archive
 
+	// Beacon, when set, serves the MeshCore-Beacon app (see EnableBeacon).
+	Beacon *beacon.API
+
 	resp *responseCache
 }
 
@@ -56,11 +60,41 @@ func NewServer(st *store.Store, hub *Hub, channelKeys map[string]string, allowed
 	return &Server{Store: st, Hub: hub, ChannelKeys: channelKeys, AllowedOrigins: allowedOrigins, resp: newResponseCache()}
 }
 
+// EnableBeacon turns on the Beacon-compatible API. Call it after Archive and
+// ObsRawHex are set and before Router.
+func (s *Server) EnableBeacon(scopeList []string) {
+	o := beacon.Options{
+		Store: s.Store, NodeRegions: s.nodeRegions, ObsRawHex: s.ObsRawHex, ScopeList: scopeList,
+		CheckOrigin: func(r *http.Request) bool { return originAllowed(r.Header.Get("Origin"), s.AllowedOrigins) },
+	}
+	if s.Archive.enabled() {
+		o.Archive = s.Archive.DB
+	}
+	s.Beacon = beacon.New(o)
+}
+
+// serveWS routes Beacon clients, which announce themselves with a ticket
+// header, to their own hub; everything else is the web UI.
+func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
+	if s.Beacon != nil && r.Header.Get(beacon.TicketHeader) != "" {
+		s.Beacon.ServeWS(w, r)
+		return
+	}
+	s.Hub.ServeWS(w, r)
+}
+
 // Router returns a configured mux.Router.
 func (s *Server) Router() *mux.Router {
 	r := mux.NewRouter()
 	r.Use(corsMiddleware(s.AllowedOrigins))
-	r.HandleFunc("/ws", s.Hub.ServeWS)
+	r.HandleFunc("/ws", s.serveWS)
+	if s.Beacon != nil {
+		// Before /api, whose prefix would otherwise claim these paths.
+		v1 := r.PathPrefix("/api/v1").Subrouter()
+		v1.Use(slowRequestMiddleware(2 * time.Second))
+		s.Beacon.Register(v1)
+		r.HandleFunc("/config.js", s.Beacon.ServeConfigJS).Methods("GET", "OPTIONS")
+	}
 	api := r.PathPrefix("/api").Subrouter()
 	api.Use(slowRequestMiddleware(2 * time.Second))
 
@@ -369,11 +403,7 @@ func (s *Server) listNodes(w http.ResponseWriter, r *http.Request) {
 		Counts map[string]int `json:"counts"`
 		Nodes  []nodeSummary  `json:"nodes"`
 	}
-	regionsByNode := s.Store.NodeRegionsAll()
-	if s.Archive.enabled() {
-		// Regions of adverts older than the memory window come from the rollup.
-		regionsByNode = s.Archive.nodeRegions(regionsByNode)
-	}
+	regionsByNode := s.nodeRegions()
 	observerNodes := s.Store.ObserverNodePubKeys()
 	out := response{Total: len(nodes), Counts: s.Store.RoleCounts(), Nodes: make([]nodeSummary, 0, len(nodes))}
 	for _, n := range nodes {
@@ -383,6 +413,16 @@ func (s *Server) listNodes(w http.ResponseWriter, r *http.Request) {
 		out.Nodes = append(out.Nodes, ns)
 	}
 	writeJSON(w, out)
+}
+
+// nodeRegions maps every node to the regions that heard its adverts, including
+// (from the rollup) adverts older than the memory window.
+func (s *Server) nodeRegions() map[string][]string {
+	regions := s.Store.NodeRegionsAll()
+	if s.Archive.enabled() {
+		regions = s.Archive.nodeRegions(regions)
+	}
+	return regions
 }
 
 func (s *Server) listIATAs(w http.ResponseWriter, r *http.Request) {

@@ -61,7 +61,7 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=traefik_gateway"
-      - "traefik.http.routers.litescope-api.rule=Host(`${DOMAIN}`) && (PathPrefix(`/api`) || Path(`/ws`))"
+      - "traefik.http.routers.litescope-api.rule=Host(`${DOMAIN}`) && (PathPrefix(`/api`) || Path(`/ws`) || Path(`/config.js`))"
       - "traefik.http.routers.litescope-api.service=litescope-api"
       - "traefik.http.routers.litescope-api.tls=true"
       - "traefik.http.services.litescope-api.loadBalancer.server.port=3000"
