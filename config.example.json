@@ -30,5 +30,8 @@
     "maxPingAgeHours": 72,
     "maxRepeaterDistanceKm": 150,
     "minDevicesPerCell": 1
+  },
+  "beaconApi": {
+    "enabled": false
   }
 }

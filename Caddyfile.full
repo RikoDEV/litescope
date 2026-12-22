@@ -12,7 +12,7 @@
     respond /health 200
 
     # API and WebSocket → backend
-    @api path /api/* /ws
+    @api path /api/* /ws /config.js
     reverse_proxy @api backend:3000
 
     # Everything else → frontend nginx

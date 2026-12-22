@@ -56,6 +56,14 @@ type Config struct {
 	// Wardrive configures the optional MeshMapper "Custom API" endpoint that
 	// collects GPS-tagged coverage pings for the /map coverage layer.
 	Wardrive Wardrive `json:"wardrive"`
+	// BeaconAPI configures the optional API for the MeshCore-Beacon mobile app.
+	BeaconAPI BeaconAPI `json:"beaconApi"`
+}
+
+// BeaconAPI configures the Beacon-compatible API (issue #121).
+type BeaconAPI struct {
+	// Enabled serves /api/v1/*, /config.js and Beacon clients on /ws. Off by default.
+	Enabled bool `json:"enabled"`
 }
 
 // Wardrive configures coverage-ping ingestion (issue #114). The ingestor hosts

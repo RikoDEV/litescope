@@ -120,6 +120,11 @@ func main() {
 		defer archiveDB.Close()
 		srv.Archive = api.NewArchive(archiveDB, memWindow)
 	}
+	if cfg.BeaconAPI.Enabled {
+		srv.EnableBeacon(cfg.ScopeList)
+		srv.Beacon.PublishNodes() // record the starting point
+		log.Printf("Beacon app API enabled at /api/v1")
+	}
 	if cfg.Wardrive.Enabled {
 		if p, err := wardriveProxy(cfg.Wardrive.IngestorURL); err != nil {
 			log.Printf("wardrive proxy disabled: %v", err)
@@ -148,6 +153,9 @@ func main() {
 					log.Printf("node refresh: rows=%d db=%s update=%s",
 						len(nodeRows), nodeLoadDur.Round(time.Millisecond), nodeUpdateDur.Round(time.Millisecond))
 					logLocationRepair("node refresh", repairStats)
+				}
+				if srv.Beacon != nil {
+					srv.Beacon.PublishNodes()
 				}
 			}
 
@@ -215,6 +223,10 @@ func main() {
 				continue
 			}
 			added, updated := st.AddTxBatch(newTxs, newObss)
+			if srv.Beacon != nil {
+				srv.Beacon.PublishPackets(added, lastObsID)
+				srv.Beacon.PublishPackets(updated, lastObsID)
+			}
 			tid, oid := st.LastIDs()
 			lastTxID, lastObsID = tid, oid
 

@@ -5,7 +5,7 @@
 :80 {
     encode zstd gzip
 
-    @api path /api/* /ws
+    @api path /api/* /ws /config.js
     reverse_proxy @api backend:3000
 
     header Access-Control-Allow-Origin *

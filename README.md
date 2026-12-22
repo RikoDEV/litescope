@@ -174,6 +174,11 @@ All runtime settings live in `config.json` (mounted read-only into the backend c
     "minDevicesPerCell": 1,       // hide grid cells confirmed by fewer distinct devices
     "listen": ":3001",            // ingestor-internal listener (server forwards to it)
     "trustedProxies": ["127.0.0.1/32", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
+  },
+
+  // API for the MeshCore-Beacon mobile app. See "Beacon app" below.
+  "beaconApi": {
+    "enabled": false
   }
 }
 ```
@@ -218,6 +223,29 @@ The ingestor (the only database writer) receives the uploads on `wardrive.listen
 server forwards `POST /api/wardrive` to it, so any proxy that already routes `/api/*`
 to the backend needs no change. Behind Cloudflare, add Cloudflare's IP ranges to
 `trustedProxies` so the rate limit sees real client IPs.
+
+---
+
+## Beacon app
+
+liteScope can serve the packets, nodes, map and live feed of the MeshCore-Beacon
+mobile app, through a read-only subset of the Beacon server API.
+
+1. Set `"beaconApi": { "enabled": true }` in `config.json` and restart the server.
+2. If you run your own reverse proxy, route `/config.js` to the backend along with
+   `/api/*` and `/ws`. The bundled Caddy and Traefik configs already do.
+3. In the app, add your instance's URL as a server. If the frontend is hosted
+   separately (e.g. Cloudflare Pages), use the backend's URL.
+
+Limitations:
+
+- The channels, observers, routes, traces, atlas and analytics tabs are not supported;
+  `/config.js` tells the app to hide them. Accounts, alerts and polling are off.
+- Neighbours come from the last 24 hours and only include nodes with a known location.
+- A node's observations cover its own adverts within `memoryWindowDays`.
+- Region positions are the average of their located observers, and regions have no names.
+- The app marks its live connection with an `X-Beacon-Ticket` header. App builds that
+  don't send it can load data but get no live updates.
 
 ---
 
@@ -358,7 +386,7 @@ image: ghcr.io/rikodev/litescope-frontend:1.2.0
 2. Edit `Caddyfile`:
    ```
    your.domain.com {
-       @api path /api/* /ws
+       @api path /api/* /ws /config.js
        reverse_proxy @api backend:3000
 
        root * /srv/frontend
@@ -438,7 +466,7 @@ In Cloudflare Dashboard → Pages → litescope → Custom domains, add your dom
 
 ## API Reference
 
-All endpoints are prefixed with `/api`. The WebSocket is at `/ws`.
+All endpoints are prefixed with `/api`. The WebSocket is at `/ws`. With `beaconApi.enabled`, `/api/v1/*` additionally serves the [Beacon app](#beacon-app).
 
 | Method | Path | Description |
 |---|---|---|

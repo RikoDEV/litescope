@@ -44,6 +44,7 @@ Concurrency invariants — **respect these when adding fields or indexes**:
 
 ### Other cross-cutting pieces
 
+- **Beacon app API** (`internal/api/beacon`, config `beaconApi.enabled`, off by default) — read-only adapter for the MeshCore-Beacon app under `/api/v1`, with its own response types and WebSocket hub. `/ws` is shared: a request with an `X-Beacon-Ticket` header goes to that hub, everything else to the web UI's. Beacon is AGPL: work from its API contract, never copy its code. `PublishPackets` must run on the poll goroutine right after `AddTxBatch`.
 - **`internal/decoder`** — pure MeshCore binary decode + AES-128 channel decryption. `ComputeContentHash` is the dedup key for a transmission (`observations.raw_hex` differs per hop, so the same packet has many observation rows but one transmission).
 - **`internal/geo`** — embedded Natural-Earth polygons + ray-casting `CountryAt(lat,lon)`, memoized on a grid. Used for "strict" geographic (country) filtering, distinct from observer-region (IATA) filtering.
 - **`observation_count`** means *unique observers*, not raw row count. Both the DB increment logic and `BestObservation` enforce this.
