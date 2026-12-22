@@ -1182,8 +1182,7 @@ type PacketQuery struct {
 }
 
 // Packets returns a page of packets (newest first). Negative limit/offset are
-// treated as zero (a negative offset would index past the slice end, a negative
-// limit would panic the capacity hint below).
+// treated as zero (either would index past the slice end).
 func (s *Store) Packets(limit, offset int) ([]*Tx, int) {
 	return s.PacketsFiltered(PacketQuery{Limit: limit, Offset: offset, SortCol: "firstSeen", SortDesc: true})
 }
@@ -1201,7 +1200,7 @@ func (s *Store) PacketsFiltered(q PacketQuery) ([]*Tx, int) {
 	}
 
 	candidates := s.txsSince(q.SinceMs)
-	matches := make([]*Tx, 0, min(len(candidates), q.Limit))
+	var matches []*Tx
 	for _, tx := range candidates {
 		if packetMatchesQuery(tx, q) {
 			matches = append(matches, tx)
@@ -1226,16 +1225,15 @@ func (s *Store) packetsFilteredNewest(q PacketQuery) ([]*Tx, int) {
 	if !q.hasFilters() {
 		// Unfiltered newest-first page: index straight into the tail.
 		total := len(s.packets)
-		out := make([]*Tx, 0, min(q.Limit, max(0, total-q.Offset)))
-		for i := total - 1 - q.Offset; i >= 0 && len(out) < q.Limit; i-- {
-			out = append(out, s.packets[i])
-		}
-		return out, total
+		end := max(0, total-q.Offset)
+		page := slices.Clone(s.packets[max(0, end-q.Limit):end])
+		slices.Reverse(page)
+		return page, total
 	}
 	total := 0
 	skipped := 0
 	candidates := s.txsSince(q.SinceMs)
-	out := make([]*Tx, 0, min(len(candidates), q.Limit))
+	var out []*Tx
 	for _, tx := range slices.Backward(candidates) {
 		if !packetMatchesQuery(tx, q) {
 			continue
@@ -2497,9 +2495,9 @@ const DefaultAnalyticsWindowHours = 24
 // hourlyBuckets returns the windowHours hour-aligned timestamps starting at
 // start, one per hour, for filling in empty analytics buckets.
 func hourlyBuckets(start time.Time, windowHours int) []time.Time {
-	hours := make([]time.Time, windowHours)
+	hours := make([]time.Time, 0, MaxAnalyticsWindowHours)
 	for i := range windowHours {
-		hours[i] = start.Add(time.Duration(i) * time.Hour)
+		hours = append(hours, start.Add(time.Duration(i)*time.Hour))
 	}
 	return hours
 }
@@ -2925,8 +2923,9 @@ func (s *Store) computeActivityBuckets(windowHours int, f AnalyticsFilter) Activ
 		payloadSeen[payload] = true
 	}
 	// Fill all hours even if empty
-	out := make([]ActivityBucket, 0, windowHours)
-	for _, h := range hourlyBuckets(start, windowHours) {
+	hours := hourlyBuckets(start, windowHours)
+	out := make([]ActivityBucket, 0, len(hours))
+	for _, h := range hours {
 		a := buckets[h.Unix()]
 		b := ActivityBucket{
 			Hour:     h.Format(time.RFC3339),
@@ -4678,8 +4677,9 @@ func (s *Store) computeDistanceStatsLocked(f AnalyticsFilter) DistanceStatsData 
 	}
 
 	// Hourly activity
-	actHours := make([]HopActivity, windowHours)
-	for i, h := range hourlyBuckets(actStart, windowHours) {
+	hours := hourlyBuckets(actStart, windowHours)
+	actHours := make([]HopActivity, len(hours))
+	for i, h := range hours {
 		a := HopActivity{Hour: h.Format(time.RFC3339), Label: h.Format("15:04")}
 		if bkt := actBuckets[h.Unix()]; bkt != nil && bkt.count > 0 {
 			a.AvgHops = float64(bkt.hopSum) / float64(bkt.count)
